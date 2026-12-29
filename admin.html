@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="data:," />
+    <title>Investidor Anjo — Painel de Acessos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #edf1ec; --surface: #ffffff; --surface-2: #f4f7f3;
+        --ink: #13211a; --ink-2: #54665b; --ink-3: #82948a;
+        --line: #dce4dc; --accent: #14532d; --accent-ink: #ffffff;
+        --accent-soft: #e3efe4; --gold: #a97e22; --gold-soft: #f7eed3;
+        --danger: #b42318; --danger-soft: #fdecea;
+        --ok: #177245; --ok-soft: #e2f2e7;
+        --warn: #9a6700; --warn-soft: #fdf0d3;
+        --shadow: 0 1px 2px rgb(19 33 26 / 0.05), 0 10px 30px -18px rgb(19 33 26 / 0.35);
+        --radius: 18px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c1410; --surface: #15211a; --surface-2: #1a2920;
+          --ink: #edf4ee; --ink-2: #a9bcae; --ink-3: #7d9284;
+          --line: #26382d; --accent: #2f9e63; --accent-ink: #08130c;
+          --accent-soft: #1d3527; --gold: #e0bc5e; --gold-soft: #33290f;
+          --danger: #ff8a7a; --danger-soft: #3a1a16;
+          --ok: #5fce8e; --ok-soft: #173325;
+          --warn: #e8c96a; --warn-soft: #33290f;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; background: var(--bg); color: var(--ink);
+        font-family: "Manrope", system-ui, sans-serif; font-size: 15px;
+      }
+      .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+      h1 { font-family: "Sora", sans-serif; font-size: 26px; margin: 0 0 6px; }
+      h2 { font-family: "Sora", sans-serif; font-size: 19px; margin: 0 0 12px; }
+      .sub { color: var(--ink-2); margin: 0 0 20px; line-height: 22px; }
+      .card {
+        background: var(--surface); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: var(--shadow);
+        padding: 22px; margin-bottom: 18px;
+      }
+      .center { max-width: 420px; margin: 6vh auto 0; }
+      label { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin: 14px 0 6px; }
+      label:first-of-type { margin-top: 0; }
+      input {
+        width: 100%; padding: 12px 14px; font-size: 16px; font-family: inherit;
+        border: 1px solid var(--line); border-radius: 12px;
+        background: var(--surface-2); color: var(--ink);
+      }
+      button {
+        font-family: inherit; font-weight: 700; cursor: pointer;
+        border-radius: 11px; border: 1px solid var(--line);
+        background: var(--surface-2); color: var(--ink); padding: 10px 16px; font-size: 14px;
+      }
+      button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; width: 100%; padding: 13px; font-size: 16px; margin-top: 20px; }
+      button.primary:disabled { opacity: .6; }
+      button.danger { color: var(--danger); }
+      button.small { padding: 7px 12px; font-size: 13px; }
+      .error { color: var(--danger); font-size: 14px; min-height: 20px; margin: 12px 0 0; }
+      .note { color: var(--ink-3); font-size: 12.5px; line-height: 18px; margin: 16px 0 0; }
+      .warn-box {
+        background: var(--warn-soft); color: var(--warn); border-radius: 12px;
+        padding: 14px 16px; line-height: 21px; font-size: 14px; margin-bottom: 18px;
+      }
+      .topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+      .topbar .grow { flex: 1; }
+      .created-box {
+        background: var(--ok-soft); border-radius: 12px; padding: 14px 16px;
+        line-height: 22px; font-size: 14.5px; margin-top: 16px; display: none;
+      }
+      .created-box code { font-size: 15px; font-weight: 800; }
+      table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+      th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+      th { color: var(--ink-2); font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; }
+      .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+      .badge.on { background: var(--ok-soft); color: var(--ok); }
+      .badge.off { background: var(--danger-soft); color: var(--danger); }
+      .badge.adm { background: var(--gold-soft); color: var(--gold); }
+      .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .empty { color: var(--ink-3); padding: 14px 4px; }
+      [hidden] { display: none !important; }
+      @media (max-width: 560px) {
+        th:nth-child(4), td:nth-child(4) { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <!-- ======== PRIMEIRO ACESSO: criar o administrador ======== -->
+      <form class="card center" id="setup-form" hidden>
+        <h1>Painel de Acessos</h1>
+        <p class="sub">Primeiro acesso: crie agora o <b>seu</b> login e a <b>sua</b> senha de administrador do Investidor Anjo. É com eles que você entra aqui para liberar e cortar o acesso das pessoas.</p>
+        <label for="setup-login">Seu login de administrador</label>
+        <input id="setup-login" type="text" value="admin" autocapitalize="none" autocomplete="username" required />
+        <label for="setup-pass">Sua senha (mínimo 6 caracteres)</label>
+        <input id="setup-pass" type="password" autocomplete="new-password" required />
+        <label for="setup-pass2">Repita a senha</label>
+        <input id="setup-pass2" type="password" autocomplete="new-password" required />
+        <p class="error" id="setup-error" role="alert"></p>
+        <button class="primary" type="submit" id="setup-btn">Criar administrador e entrar</button>
+        <p class="note">Guarde bem essa senha: ela fica salva somente no banco de dados, de forma codificada — não fica escrita em nenhum arquivo nem pode ser recuperada depois. Se esquecer, o suporte técnico precisa zerar o painel.</p>
+      </form>
+
+      <!-- ======== LOGIN DO ADMINISTRADOR ======== -->
+      <form class="card center" id="login-form" hidden>
+        <h1>Painel de Acessos</h1>
+        <p class="sub">Entre com o seu login de administrador para gerenciar quem pode usar o Investidor Anjo.</p>
+        <label for="login-user">Login</label>
+        <input id="login-user" type="text" autocapitalize="none" autocomplete="username" required />
+        <label for="login-pass">Senha</label>
+        <input id="login-pass" type="password" autocomplete="current-password" required />
+        <p class="error" id="login-error" role="alert"></p>
+        <button class="primary" type="submit" id="login-btn">Entrar no painel</button>
+        <p class="note"><a href="index.html">← Voltar para o aplicativo</a></p>
+      </form>
+
+      <!-- ======== PAINEL ======== -->
+      <div id="panel" hidden>
+        <div class="topbar">
+          <div>
+            <h1>Painel de Acessos</h1>
+            <p class="sub" style="margin:0">Logado como <b id="admin-name"></b></p>
+          </div>
+          <span class="grow"></span>
+          <a href="index.html"><button type="button">Abrir o aplicativo</button></a>
+          <button type="button" id="logout-btn">Sair</button>
+        </div>
+
+        <div class="warn-box">
+          <b>Como funciona:</b> você cria o login e a senha de cada pessoa e manda pra ela.
+          Quem não pagar, é só <b>desativar</b> aqui: o acesso cai <b>na hora</b>, a pessoa é
+          desconectada e não consegue mais entrar. Os dados dela ficam guardados — se ela
+          voltar a pagar, é só <b>ativar</b> de novo que tudo volta como estava.
+        </div>
+
+        <form class="card" id="create-form">
+          <h2>Criar acesso para uma pessoa</h2>
+          <label for="new-login">Login da pessoa (sem espaços, ex.: maria.silva)</label>
+          <input id="new-login" type="text" autocapitalize="none" autocomplete="off" required />
+          <label for="new-pass">Senha da pessoa (mínimo 4 caracteres)</label>
+          <input id="new-pass" type="text" autocomplete="off" required />
+          <p class="error" id="create-error" role="alert"></p>
+          <button class="primary" type="submit" id="create-btn" style="width:auto;padding:12px 22px">Criar acesso</button>
+          <div class="created-box" id="created-box"></div>
+        </form>
+
+        <section class="card">
+          <h2>Quem tem acesso</h2>
+          <p class="error" id="list-error" role="alert"></p>
+          <div id="users-table"></div>
+        </section>
+      </div>
+
+    </div>
+
+    <script>
+      "use strict";
+      var API_URL = "https://script.google.com/macros/s/AKfycbz2ku_b8RntdbCEy09LXzrP3zhfZBGMybdhsCX2C4M2kXdetKqsM0ZCTe4U5ZsvPehz/exec";
+      var AUTH_KEY = "ia_admin_auth";
+
+      function getAuth() {
+        try { return JSON.parse(localStorage.getItem(AUTH_KEY) || "null"); } catch (e) { return null; }
+      }
+      function setAuth(a) {
+        if (a) localStorage.setItem(AUTH_KEY, JSON.stringify(a));
+        else localStorage.removeItem(AUTH_KEY);
+      }
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      function api(action, payload) {
+        var body = { action: action };
+        if (payload) Object.keys(payload).forEach(function (k) { body[k] = payload[k]; });
+        var a = getAuth();
+        if (a && a.token && !body.token) body.token = a.token;
+        return fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(body)
+        }).then(function (res) {
+          return res.text().then(function (text) {
+            var data = null;
+            try { data = JSON.parse(text); } catch (e) { /* resposta não é JSON */ }
+            if (!data) throw new Error("o banco não respondeu direito — tente de novo em alguns segundos");
+            if (data.authError) { setAuth(null); mostrarLogin(data.error); }
+            if (!res.ok || data.ok !== true) throw new Error(data.error || ("o banco respondeu com erro (" + res.status + ")"));
+            return data;
+          });
+        }).catch(function (err) {
+          if (err instanceof TypeError) throw new Error("sem conexão com o banco (confira a internet)");
+          throw err;
+        });
+      }
+
+      function mostrar(id) {
+        ["setup-form", "login-form", "panel"].forEach(function (x) {
+          document.getElementById(x).hidden = x !== id;
+        });
+      }
+      function mostrarLogin(msg) {
+        mostrar("login-form");
+        if (msg) document.getElementById("login-error").textContent = msg;
+      }
+
+      function entrarNoPainel() {
+        var a = getAuth();
+        document.getElementById("admin-name").textContent = a.login;
+        mostrar("panel");
+        carregarUsuarios();
+      }
+
+      function carregarUsuarios() {
+        var box = document.getElementById("users-table");
+        var erro = document.getElementById("list-error");
+        erro.textContent = "";
+        box.innerHTML = '<p class="empty">Buscando os acessos…</p>';
+        api("adminListUsers").then(function (data) {
+          var eu = getAuth().login;
+          if (!data.users.length) { box.innerHTML = '<p class="empty">Nenhum acesso criado ainda.</p>'; return; }
+          var linhas = data.users.map(function (u) {
+            var tipo = u.role === "admin"
+              ? '<span class="badge adm">Administrador</span>' : "Usuário";
+            var status = u.active
+              ? '<span class="badge on">Ativo</span>' : '<span class="badge off">Desativado</span>';
+            var acoes = "";
+            if (u.login !== eu) {
+              acoes = '<div class="actions">' +
+                (u.active
+                  ? '<button type="button" class="small" data-act="off" data-login="' + esc(u.login) + '">Desativar</button>'
+                  : '<button type="button" class="small" data-act="on" data-login="' + esc(u.login) + '">Ativar</button>') +
+                '<button type="button" class="small danger" data-act="del" data-login="' + esc(u.login) + '">Excluir</button>' +
+                "</div>";
+            } else {
+              acoes = '<span style="color:var(--ink-3);font-size:13px">você</span>';
+            }
+            return "<tr><td><b>" + esc(u.login) + "</b></td><td>" + tipo + "</td><td>" + status +
+              "</td><td>" + esc(u.createdAt || "") + "</td><td>" + acoes + "</td></tr>";
+          }).join("");
+          box.innerHTML = "<table><thead><tr><th>Login</th><th>Tipo</th><th>Status</th><th>Desde</th><th></th></tr></thead><tbody>" + linhas + "</tbody></table>";
+        }).catch(function (err) {
+          box.innerHTML = "";
+          erro.textContent = err.message || "Não foi possível carregar os acessos.";
+        });
+      }
+
+      document.getElementById("users-table").addEventListener("click", function (ev) {
+        var btn = ev.target.closest("button[data-act]");
+        if (!btn) return;
+        var login = btn.getAttribute("data-login");
+        var act = btn.getAttribute("data-act");
+        btn.disabled = true;
+        if (act === "del") {
+          if (!confirm("Excluir o acesso de " + login + "? A pessoa não entra mais. Os investimentos dela ficam guardados na planilha.")) { btn.disabled = false; return; }
+          api("adminDeleteUser", { targetLogin: login }).then(carregarUsuarios)
+            .catch(function (err) { alert(err.message); btn.disabled = false; });
+        } else {
+          api("adminSetUserActive", { targetLogin: login, active: act === "on" }).then(carregarUsuarios)
+            .catch(function (err) { alert(err.message); btn.disabled = false; });
+        }
+      });
+
+      document.getElementById("create-form").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var btn = document.getElementById("create-btn");
+        var erro = document.getElementById("create-error");
+        var box = document.getElementById("created-box");
+        var login = document.getElementById("new-login").value.trim();
+        var senha = document.getElementById("new-pass").value;
+        btn.disabled = true; btn.textContent = "Criando…"; erro.textContent = ""; box.style.display = "none";
+        api("adminCreateUser", { newLogin: login, password: senha }).then(function () {
+          btn.disabled = false; btn.textContent = "Criar acesso";
+          box.innerHTML = "Acesso criado! Envie para a pessoa, junto com o link desta página:<br>" +
+            "Login: <code>" + esc(login) + "</code><br>Senha: <code>" + esc(senha) + "</code>";
+          box.style.display = "block";
+          document.getElementById("new-login").value = "";
+          document.getElementById("new-pass").value = "";
+          carregarUsuarios();
+        }).catch(function (err) {
+          btn.disabled = false; btn.textContent = "Criar acesso";
+          erro.textContent = err.message || "Não foi possível criar o acesso.";
+        });
+      });
+
+      document.getElementById("setup-form").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var btn = document.getElementById("setup-btn");
+        var erro = document.getElementById("setup-error");
+        var login = document.getElementById("setup-login").value.trim();
+        var s1 = document.getElementById("setup-pass").value;
+        var s2 = document.getElementById("setup-pass2").value;
+        if (s1 !== s2) { erro.textContent = "As senhas não são iguais."; return; }
+        btn.disabled = true; btn.textContent = "Criando…"; erro.textContent = "";
+        api("adminSetup", { login: login, password: s1 }).then(function () {
+          return api("adminLogin", { login: login, password: s1 });
+        }).then(function (data) {
+          setAuth({ token: data.token, login: data.login, role: data.role });
+          entrarNoPainel();
+        }).catch(function (err) {
+          btn.disabled = false; btn.textContent = "Criar administrador e entrar";
+          erro.textContent = err.message || "Não foi possível criar o administrador.";
+        });
+      });
+
+      document.getElementById("login-form").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var btn = document.getElementById("login-btn");
+        var erro = document.getElementById("login-error");
+        var login = document.getElementById("login-user").value.trim();
+        var senha = document.getElementById("login-pass").value;
+        btn.disabled = true; btn.textContent = "Entrando…"; erro.textContent = "";
+        api("adminLogin", { login: login, password: senha }).then(function (data) {
+          setAuth({ token: data.token, login: data.login, role: data.role });
+          btn.disabled = false; btn.textContent = "Entrar no painel";
+          document.getElementById("login-pass").value = "";
+          entrarNoPainel();
+        }).catch(function (err) {
+          btn.disabled = false; btn.textContent = "Entrar no painel";
+          erro.textContent = err.message || "Não foi possível entrar.";
+        });
+      });
+
+      document.getElementById("logout-btn").addEventListener("click", function () {
+        api("logout").catch(function () { /* sai de qualquer jeito */ });
+        setAuth(null);
+        mostrarLogin("");
+      });
+
+      /* início: já logado? senão, tem administrador criado? */
+      (function iniciar() {
+        var a = getAuth();
+        if (a && a.token) {
+          api("adminListUsers").then(entrarNoPainel)
+            .catch(function () { if (!getAuth()) mostrarLogin(""); });
+          return;
+        }
+        fetch(API_URL + "?action=hasAdmin").then(function (res) { return res.json(); })
+          .then(function (data) { mostrar(data && data.hasAdmin ? "login-form" : "setup-form"); })
+          .catch(function () { mostrarLogin("Não consegui falar com o banco. Confira a internet e recarregue a página."); });
+      })();
+    </script>
+  </body>
+</html>
