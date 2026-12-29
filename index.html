@@ -881,8 +881,19 @@
       function showSyncOk() {
         showSync("ok", "Cadastros salvos no banco — valem em qualquer aparelho.", false);
       }
+      /* Traduz qualquer erro para uma frase simples em português.
+         Erro técnico cru de JavaScript (null is not an object,
+         TypeError, undefined…) NUNCA aparece para o usuário. */
+      function friendlyError(err, fallback) {
+        var msg = (err && err.message) || (typeof err === "string" ? err : "");
+        if (!msg) return fallback || "aconteceu um erro inesperado";
+        if (/null is not an object|undefined is not an object|is not a function|is not defined|Cannot read propert|can not read|TypeError|ReferenceError|SyntaxError|evaluating/i.test(msg)) {
+          return fallback || "aconteceu um erro inesperado";
+        }
+        return msg;
+      }
       function showSyncError(prefix, err) {
-        showSync("error", prefix + ": " + ((err && err.message) || err) +
+        showSync("error", prefix + ": " + friendlyError(err) +
           ". Nada foi perdido — confira a internet e tente de novo.", !loadedOnce);
       }
 
@@ -910,22 +921,35 @@
       /* Grava no banco travando os botões; só chama onSaved com a
          confirmação. Em erro, avisa e não mexe na tela. Enquanto uma
          gravação está em andamento, nenhuma outra começa — é isso que
-         impede o cadastro duplicado por toque repetido. */
+         impede o cadastro duplicado por toque repetido.
+         IMPORTANTE: os dois fluxos são separados — quando o banco
+         confirma, o resultado é "Salvo!" DEFINITIVO. O onSaved (que
+         atualiza a tela) roda protegido: se algo nele falhar, o erro
+         fica só no console e NUNCA vira "Não salvou" — foi esse furo
+         que fazia a página mandar repetir um cadastro já salvo. */
       function saveToBank(btn, busyLabel, makeRequest, onSaved, onError) {
         if (saving) { toast("Aguarde: ainda estou salvando no banco…"); return; }
         saving = true;
         var oldLabel = btn ? btn.innerHTML : "";
         if (btn) { btn.disabled = true; if (busyLabel) btn.textContent = busyLabel; }
         Promise.resolve().then(makeRequest).then(function (data) {
+          /* o banco confirmou: SALVOU. Daqui em diante nada pode
+             transformar esse resultado em erro. */
           saving = false;
           showSyncOk();
-          onSaved(data);
-        }).catch(function (err) {
+          try { onSaved(data); }
+          catch (e) { if (window.console) console.warn("Salvo no banco, mas a tela falhou ao atualizar:", e); }
+        }, function (err) {
+          /* só erro de verdade (rede/banco) chega neste ramo: o ramo
+             de sucesso acima é separado e não cai aqui */
           saving = false;
           if (btn) { btn.disabled = false; btn.innerHTML = oldLabel; }
           showSyncError("Não consegui salvar no banco", err);
           toast("Não salvou no banco. O que você fez continua na tela — tente de novo.");
-          if (onError) onError(err);
+          if (onError) {
+            try { onError(err); }
+            catch (e) { if (window.console) console.warn("Falha ao mostrar o erro de salvamento:", e); }
+          }
         });
       }
 
@@ -1057,11 +1081,10 @@
           banner.hidden = true;
         }
 
-        /* widget */
-        document.getElementById("w-dividends").textContent = fmt(d.dividendsAll);
-        document.getElementById("w-capital").textContent = fmt(d.activeCapital);
-        document.getElementById("w-receivable").textContent = fmt(d.receivable);
-        document.getElementById("w-week").textContent = fmt(d.weekAmount);
+        /* (a antiga seção "widget" — w-dividends, w-capital, w-receivable
+           e w-week — não existe mais no HTML; os mesmos valores já são
+           mostrados no hero e nos KPIs acima. Não recriar essas escritas:
+           getElementById em elemento inexistente quebrava o painel.) */
 
         renderChart();
       }
@@ -1303,7 +1326,16 @@
         list.innerHTML = filtered.map(investmentCard).join("");
       }
 
-      function render() { renderDashboard(); renderList(); }
+      /* Atualizar a tela é sempre seguro: se o painel ou a lista
+         falharem por qualquer motivo, o erro fica no console e não
+         quebra quem chamou (principalmente os fluxos de salvamento,
+         que já receberam a confirmação do banco). */
+      function render() {
+        try { renderDashboard(); }
+        catch (e) { if (window.console) console.warn("Falha ao atualizar o painel:", e); }
+        try { renderList(); }
+        catch (e) { if (window.console) console.warn("Falha ao atualizar a lista:", e); }
+      }
       function findInv(id) {
         return investments.find(function (i) { return i.id === id; }) || null;
       }
@@ -1427,7 +1459,7 @@
         }, function (err) {
           /* erro À MOSTRA no formulário, em vez de silêncio (o
              saveToBank já devolveu o botão ao rótulo original) */
-          error.textContent = "Não salvou: " + ((err && err.message) || err) +
+          error.textContent = "Não salvou: " + friendlyError(err) +
             ". Confira a internet e toque em Cadastrar de novo — o formulário continua preenchido.";
           error.hidden = false;
         });
@@ -1440,7 +1472,8 @@
           document.querySelectorAll("[data-period]").forEach(function (b) {
             b.setAttribute("aria-pressed", b === btn ? "true" : "false");
           });
-          renderDashboard();
+          try { renderDashboard(); }
+          catch (e) { if (window.console) console.warn("Falha ao atualizar o painel:", e); }
         });
       });
       document.getElementById("search").addEventListener("input", function (ev) {
@@ -1628,7 +1661,7 @@
           entrarNoApp();
         }).catch(function (err) {
           btn.disabled = false; btn.textContent = "Entrar";
-          erro.textContent = err.message || "Não foi possível entrar.";
+          erro.textContent = friendlyError(err, "Não foi possível entrar.");
         });
       });
       /* ================= trocar a própria senha ================= */
@@ -1666,7 +1699,7 @@
           toast("Senha trocada e salva no banco.");
         }).catch(function (err) {
           btn.disabled = false; btn.textContent = "Salvar nova senha";
-          erro.textContent = (err && err.message) || "Não foi possível trocar a senha.";
+          erro.textContent = friendlyError(err, "Não foi possível trocar a senha.");
           erro.hidden = false;
         });
       });
