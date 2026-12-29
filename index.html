@@ -231,6 +231,10 @@
       .btn-danger-soft { background: var(--danger-soft); color: var(--danger); }
       .btn-sm { padding: 8px 13px; min-height: 40px; font-size: 14px; border-radius: 10px; }
       .form-error { color: var(--danger); font-weight: 700; font-size: 14px; margin: 0 0 12px; }
+      .form-success {
+        color: var(--ok); font-weight: 700; font-size: 14.5px; margin: 0 0 12px;
+        background: var(--ok-soft, transparent); border-radius: 10px; padding: 10px 12px;
+      }
       .session-note { font-size: 13px; color: var(--ink-3); margin: 14px 0 0; text-align: center; }
 
       /* ---------- lista / carteira ---------- */
@@ -441,8 +445,34 @@
         <span>Logado como <b id="user-name"></b></span>
         <span class="grow"></span>
         <a href="admin.html" id="admin-link" hidden>Painel de acessos</a>
+        <button type="button" id="pw-btn">Trocar minha senha</button>
         <button type="button" id="logout-btn">Sair</button>
       </div>
+
+      <form class="card" id="pw-card" hidden style="margin-bottom:14px">
+        <h2 style="margin-top:0">Trocar minha senha</h2>
+        <p class="lede">Digite a senha atual e a nova senha. Da próxima vez, você entra com a nova. Seu acesso continua valendo normalmente — quem libera ou corta o acesso é o administrador.</p>
+        <div class="field">
+          <label for="pw-current">Senha atual</label>
+          <input id="pw-current" type="password" autocomplete="current-password" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="pw-new">Nova senha (mínimo 6 caracteres)</label>
+            <input id="pw-new" type="password" autocomplete="new-password" />
+          </div>
+          <div class="field">
+            <label for="pw-new2">Repita a nova senha</label>
+            <input id="pw-new2" type="password" autocomplete="new-password" />
+          </div>
+        </div>
+        <p class="form-error" id="pw-error" hidden></p>
+        <p class="form-success" id="pw-success" hidden></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" type="submit" id="pw-save" style="width:auto;padding:10px 20px;font-size:15px">Salvar nova senha</button>
+          <button class="btn btn-ghost" type="button" id="pw-cancel">Cancelar</button>
+        </div>
+      </form>
 
       <div class="dash-head">
         <div>
@@ -571,6 +601,7 @@
 
             <div class="preview" id="form-preview" aria-live="polite"></div>
             <p class="form-error" id="form-error" hidden></p>
+            <p class="form-success" id="form-success" hidden></p>
             <button class="btn btn-primary" type="submit" id="submit-btn" disabled>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
               <span id="submit-label">Cadastrar investimento</span>
@@ -877,13 +908,15 @@
       }
 
       /* Grava no banco travando os botões; só chama onSaved com a
-         confirmação. Em erro, avisa e não mexe na tela. */
-      function saveToBank(btn, busyLabel, makeRequest, onSaved) {
+         confirmação. Em erro, avisa e não mexe na tela. Enquanto uma
+         gravação está em andamento, nenhuma outra começa — é isso que
+         impede o cadastro duplicado por toque repetido. */
+      function saveToBank(btn, busyLabel, makeRequest, onSaved, onError) {
         if (saving) { toast("Aguarde: ainda estou salvando no banco…"); return; }
         saving = true;
         var oldLabel = btn ? btn.innerHTML : "";
         if (btn) { btn.disabled = true; if (busyLabel) btn.textContent = busyLabel; }
-        makeRequest().then(function (data) {
+        Promise.resolve().then(makeRequest).then(function (data) {
           saving = false;
           showSyncOk();
           onSaved(data);
@@ -892,6 +925,7 @@
           if (btn) { btn.disabled = false; btn.innerHTML = oldLabel; }
           showSyncError("Não consegui salvar no banco", err);
           toast("Não salvou no banco. O que você fez continua na tela — tente de novo.");
+          if (onError) onError(err);
         });
       }
 
@@ -1320,10 +1354,16 @@
         el.addEventListener("input", updatePreview);
         el.addEventListener("change", updatePreview);
       });
+      /* começou um cadastro novo: some o aviso de "Salvo!" anterior */
+      elPartner.addEventListener("input", function () {
+        document.getElementById("form-success").hidden = true;
+      });
 
       form.addEventListener("submit", function (ev) {
         ev.preventDefault();
+        if (saving) { toast("Aguarde: ainda estou salvando no banco…"); return; }
         var error = document.getElementById("form-error");
+        var success = document.getElementById("form-success");
         var partner = elPartner.value.trim();
         var capital = parseFloat(elCapital.value);
         var roi = parseFloat(elRoi.value);
@@ -1341,14 +1381,19 @@
         if (msg) {
           error.textContent = msg;
           error.hidden = false;
+          success.hidden = true;
           return;
         }
         error.hidden = true;
+        success.hidden = true;
 
         var submitBtn = document.getElementById("submit-btn");
         var submitLabel = document.getElementById("submit-label");
+        /* o saveToBank trava o botão NA HORA (disabled) e o rótulo
+           vira "Salvando…" — nada de toque repetido enquanto o
+           banco não responde */
         saveToBank(submitBtn, null, function () {
-          submitLabel.textContent = "Salvando no banco…";
+          submitLabel.textContent = "Salvando…";
           return api("addInvestment", {
             clientName: partner,
             kind: formMode === "dividendos" ? "juros" : "parcelado",
@@ -1358,22 +1403,34 @@
             startDate: startDate
           });
         }, function (data) {
-          submitBtn.disabled = false;
-          submitLabel.textContent = "Cadastrar investimento";
-          if (!applyInvestment(data.investment)) { loadInvestments(); return; }
+          /* confirmação clara, que NÃO some sozinha: fica no
+             formulário até o próximo cadastro */
+          submitLabel.textContent = "Salvo! ✓";
+          success.textContent = "✓ Salvo no banco: investimento de " + partner +
+            " (" + fmt(capital) + ") cadastrado. Ele já está na sua carteira, aqui embaixo.";
+          success.hidden = false;
+          applyInvestment(data.investment);
           render();
           toast("Investimento de " + partner + " cadastrado e salvo no banco.");
+          /* limpa os campos que identificam o cadastro: sem isso,
+             um toque distraído recadastraria o mesmo investimento */
           elPartner.value = "";
-          elPartner.focus();
-        });
-        /* se o banco não responder, saveToBank reabilita o botão e o
-           formulário continua preenchido, do jeito que estava */
-        var restoreLabel = setInterval(function () {
-          if (!saving) {
+          elCapital.value = "";
+          document.getElementById("form-preview").innerHTML = "";
+          /* confere no banco: recarrega a lista, pra tela mostrar
+             exatamente o que ficou salvo */
+          loadInvestments();
+          setTimeout(function () {
+            submitBtn.disabled = false;
             submitLabel.textContent = "Cadastrar investimento";
-            clearInterval(restoreLabel);
-          }
-        }, 300);
+          }, 1600);
+        }, function (err) {
+          /* erro À MOSTRA no formulário, em vez de silêncio (o
+             saveToBank já devolveu o botão ao rótulo original) */
+          error.textContent = "Não salvou: " + ((err && err.message) || err) +
+            ". Confira a internet e toque em Cadastrar de novo — o formulário continua preenchido.";
+          error.hidden = false;
+        });
       });
 
       /* ================= período, busca e filtros ================= */
@@ -1574,6 +1631,46 @@
           erro.textContent = err.message || "Não foi possível entrar.";
         });
       });
+      /* ================= trocar a própria senha ================= */
+      var pwCard = document.getElementById("pw-card");
+      document.getElementById("pw-btn").addEventListener("click", function () {
+        pwCard.hidden = !pwCard.hidden;
+        if (!pwCard.hidden) document.getElementById("pw-current").focus();
+      });
+      document.getElementById("pw-cancel").addEventListener("click", function () {
+        pwCard.hidden = true;
+      });
+      pwCard.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var erro = document.getElementById("pw-error");
+        var okBox = document.getElementById("pw-success");
+        var btn = document.getElementById("pw-save");
+        var atual = document.getElementById("pw-current").value;
+        var nova = document.getElementById("pw-new").value;
+        var nova2 = document.getElementById("pw-new2").value;
+        erro.hidden = true; okBox.hidden = true;
+        var msg = "";
+        if (!atual) msg = "Digite a sua senha atual.";
+        else if (nova.length < 6) msg = "A nova senha precisa de pelo menos 6 caracteres.";
+        else if (nova !== nova2) msg = "A nova senha e a repetição não são iguais.";
+        else if (nova === atual) msg = "A nova senha precisa ser diferente da atual.";
+        if (msg) { erro.textContent = msg; erro.hidden = false; return; }
+        btn.disabled = true; btn.textContent = "Salvando…";
+        api("changePassword", { currentPassword: atual, newPassword: nova }).then(function () {
+          btn.disabled = false; btn.textContent = "Salvar nova senha";
+          document.getElementById("pw-current").value = "";
+          document.getElementById("pw-new").value = "";
+          document.getElementById("pw-new2").value = "";
+          okBox.textContent = "✓ Senha trocada! Da próxima vez, entre com a nova senha.";
+          okBox.hidden = false;
+          toast("Senha trocada e salva no banco.");
+        }).catch(function (err) {
+          btn.disabled = false; btn.textContent = "Salvar nova senha";
+          erro.textContent = (err && err.message) || "Não foi possível trocar a senha.";
+          erro.hidden = false;
+        });
+      });
+
       document.getElementById("logout-btn").addEventListener("click", function () {
         api("logout").catch(function () { /* sai de qualquer jeito */ });
         sessaoExpirada("");

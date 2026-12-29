@@ -138,7 +138,9 @@
           <b>Como funciona:</b> você cria o login e a senha de cada pessoa e manda pra ela.
           Quem não pagar, é só <b>desativar</b> aqui: o acesso cai <b>na hora</b>, a pessoa é
           desconectada e não consegue mais entrar. Os dados dela ficam guardados — se ela
-          voltar a pagar, é só <b>ativar</b> de novo que tudo volta como estava.
+          voltar a pagar, é só <b>ativar</b> de novo que tudo volta como estava.<br>
+          A pessoa pode <b>trocar a própria senha</b> dentro do aplicativo — mesmo assim,
+          o controle é 100% seu: quem você desativar <b>não entra nem com a senha nova</b>.
         </div>
 
         <form class="card" id="create-form">
@@ -156,6 +158,13 @@
           <h2>Quem tem acesso</h2>
           <p class="error" id="list-error" role="alert"></p>
           <div id="users-table"></div>
+        </section>
+
+        <section class="card">
+          <h2>Histórico de acessos</h2>
+          <p class="sub" style="margin-bottom:10px">Quem entrou (ou tentou entrar) no aplicativo, do mais recente pro mais antigo. Senha errada aparece como “Falhou”.</p>
+          <p class="error" id="access-error" role="alert"></p>
+          <div id="access-table"></div>
         </section>
       </div>
 
@@ -220,38 +229,74 @@
         carregarUsuarios();
       }
 
+      /* "2026-12-29 19:41:07" → "29/12/2026 às 19:41" */
+      function fmtDataHora(s) {
+        if (!s) return "";
+        var m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+        if (!m) return String(s);
+        return m[3] + "/" + m[2] + "/" + m[1] + " às " + m[4] + ":" + m[5];
+      }
+
       function carregarUsuarios() {
         var box = document.getElementById("users-table");
         var erro = document.getElementById("list-error");
         erro.textContent = "";
         box.innerHTML = '<p class="empty">Buscando os acessos…</p>';
-        api("adminListUsers").then(function (data) {
-          var eu = getAuth().login;
-          if (!data.users.length) { box.innerHTML = '<p class="empty">Nenhum acesso criado ainda.</p>'; return; }
-          var linhas = data.users.map(function (u) {
-            var tipo = u.role === "admin"
-              ? '<span class="badge adm">Administrador</span>' : "Usuário";
-            var status = u.active
-              ? '<span class="badge on">Ativo</span>' : '<span class="badge off">Desativado</span>';
-            var acoes = "";
-            if (u.login !== eu) {
-              acoes = '<div class="actions">' +
-                (u.active
-                  ? '<button type="button" class="small" data-act="off" data-login="' + esc(u.login) + '">Desativar</button>'
-                  : '<button type="button" class="small" data-act="on" data-login="' + esc(u.login) + '">Ativar</button>') +
-                '<button type="button" class="small danger" data-act="del" data-login="' + esc(u.login) + '">Excluir</button>' +
-                "</div>";
-            } else {
-              acoes = '<span style="color:var(--ink-3);font-size:13px">você</span>';
-            }
-            return "<tr><td><b>" + esc(u.login) + "</b></td><td>" + tipo + "</td><td>" + status +
-              "</td><td>" + esc(u.createdAt || "") + "</td><td>" + acoes + "</td></tr>";
-          }).join("");
-          box.innerHTML = "<table><thead><tr><th>Login</th><th>Tipo</th><th>Status</th><th>Desde</th><th></th></tr></thead><tbody>" + linhas + "</tbody></table>";
+        /* busca o histórico junto: ele traz o último acesso de cada um */
+        var acessos = api("adminListAccess").catch(function () { return null; });
+        acessos.then(function (hist) {
+          if (hist) renderHistorico(hist);
+          return api("adminListUsers").then(function (data) {
+            var eu = getAuth().login;
+            var ultimo = (hist && hist.lastAccess) || {};
+            if (!data.users.length) { box.innerHTML = '<p class="empty">Nenhum acesso criado ainda.</p>'; return; }
+            var linhas = data.users.map(function (u) {
+              var tipo = u.role === "admin"
+                ? '<span class="badge adm">Administrador</span>' : "Usuário";
+              var status = u.active
+                ? '<span class="badge on">Ativo</span>' : '<span class="badge off">Desativado</span>';
+              var ult = ultimo[u.login]
+                ? esc(fmtDataHora(ultimo[u.login]))
+                : '<span style="color:var(--ink-3)">nunca entrou</span>';
+              var acoes = "";
+              if (u.login !== eu) {
+                acoes = '<div class="actions">' +
+                  (u.active
+                    ? '<button type="button" class="small" data-act="off" data-login="' + esc(u.login) + '">Desativar</button>'
+                    : '<button type="button" class="small" data-act="on" data-login="' + esc(u.login) + '">Ativar</button>') +
+                  '<button type="button" class="small danger" data-act="del" data-login="' + esc(u.login) + '">Excluir</button>' +
+                  "</div>";
+              } else {
+                acoes = '<span style="color:var(--ink-3);font-size:13px">você</span>';
+              }
+              return "<tr><td><b>" + esc(u.login) + "</b></td><td>" + tipo + "</td><td>" + status +
+                "</td><td>" + esc(u.createdAt || "") + "</td><td>" + ult + "</td><td>" + acoes + "</td></tr>";
+            }).join("");
+            box.innerHTML = "<table><thead><tr><th>Login</th><th>Tipo</th><th>Status</th><th>Desde</th><th>Último acesso</th><th></th></tr></thead><tbody>" + linhas + "</tbody></table>";
+          });
         }).catch(function (err) {
           box.innerHTML = "";
           erro.textContent = err.message || "Não foi possível carregar os acessos.";
         });
+      }
+
+      function renderHistorico(hist) {
+        var box = document.getElementById("access-table");
+        var erro = document.getElementById("access-error");
+        if (!box) return;
+        erro.textContent = "";
+        var lista = (hist && hist.accesses) || [];
+        if (!lista.length) {
+          box.innerHTML = '<p class="empty">Nenhuma entrada registrada ainda. As próximas entradas (certas e erradas) aparecem aqui.</p>';
+          return;
+        }
+        var linhas = lista.map(function (a) {
+          var res = a.sucesso
+            ? '<span class="badge on">Entrou</span>'
+            : '<span class="badge off">Falhou</span>';
+          return "<tr><td><b>" + esc(a.login) + "</b></td><td>" + esc(fmtDataHora(a.dataHora)) + "</td><td>" + res + "</td></tr>";
+        }).join("");
+        box.innerHTML = "<table><thead><tr><th>Login</th><th>Data e hora</th><th>Resultado</th></tr></thead><tbody>" + linhas + "</tbody></table>";
       }
 
       document.getElementById("users-table").addEventListener("click", function (ev) {
